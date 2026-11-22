@@ -30,9 +30,29 @@ What the numbers say:
 - About 38% leave a rating (460).
 - About 4 GPS pings per order (5,038).
 
-## P3.2 Bronze
+## P3.2 Bronze (after day 1 + day 2)
 
-_To fill._
+Auto Loader with a checkpoint per feed. Run 1 loaded day 1; run 2 loaded only day 2. Proof: `bronze.orders_raw` grouped by `batch_date` gives 2026-08-01 = 1,200 and 2026-08-02 = 1,200 (2,400 total, not 3,600). Every bronze count equals the sum of the day 1 and day 2 file counts, so nothing was lost or duplicated.
+
+| Table | Day 1 | Day 2 | Bronze total |
+|---|---|---|---|
+| orders_raw | 1,200 | 1,200 | 2,400 |
+| order_events_raw | 5,861 | 5,887 | 11,748 |
+| order_items_raw | 2,432 | 2,356 | 4,788 |
+| payments_raw | 1,200 | 1,200 | 2,400 |
+| refunds_raw | 111 | 89 | 200 |
+| ratings_raw | 460 | 445 | 905 |
+| support_tickets_raw | 82 | 51 | 133 |
+| courier_locations_raw | 5,038 | 5,132 | 10,170 |
+| customer_snapshots_raw | 850 | 850 | 1,700 |
+| courier_snapshots_raw | 420 | 420 | 840 |
+| menu_item_snapshots_raw | 180 | 180 | 360 |
+| merchant_snapshots_raw | 60 | 60 | 120 |
+| **Total** | **17,894** | **17,870** | **35,764** |
+
+Snapshots double because each day's snapshot is a full copy. That's expected in raw bronze; silver keeps the latest per key, and SCD2 keeps only real changes.
+
+Job runtime (lakehouse job, bronze real, other tasks placeholders): about 2 minutes on serverless.
 
 ## P3.3 Silver
 
