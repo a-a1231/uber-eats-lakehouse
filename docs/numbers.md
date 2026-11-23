@@ -50,13 +50,33 @@ Auto Loader with a checkpoint per feed. Run 1 loaded day 1; run 2 loaded only da
 | merchant_snapshots_raw | 60 | 60 | 120 |
 | **Total** | **17,894** | **17,870** | **35,764** |
 
-Snapshots double because each day's snapshot is a full copy. That's expected in raw bronze; silver keeps the latest per key, and SCD2 keeps only real changes.
+Snapshots double because each day's snapshot is a full copy. That's expected in raw bronze; silver keeps one row per key per day, and SCD2 keeps only real changes.
 
 Job runtime (lakehouse job, bronze real, other tasks placeholders): about 2 minutes on serverless.
 
-## P3.3 Silver
+## P3.3 Silver (after day 1 + day 2)
 
-_To fill._
+Clean, typed, deduplicated, written with Delta MERGE (update if the key exists, insert if new).
+
+| Silver table | Key | Rows | Bronze rows |
+|---|---|---|---|
+| orders | event_id | 2,400 | 2,400 |
+| order_status_events | event_id | 11,748 | 11,748 |
+| order_items | order_id + line_number | 4,788 | 4,788 |
+| payments | payment_id | 2,400 | 2,400 |
+| refunds | refund_id | 200 | 200 |
+| ratings | rating_id | 905 | 905 |
+| support_tickets | ticket_id | 133 | 133 |
+| courier_locations | courier_id + order_id + event_ts | 10,170 | 10,170 |
+| customer_changes | customer_id + effective_from_ts | 1,700 | 1,700 |
+| courier_changes | courier_id + effective_from_ts | 840 | 840 |
+| menu_item_changes | menu_item_id + effective_from_ts | 360 | 360 |
+| merchant_changes | merchant_id + effective_from_ts | 120 | 120 |
+
+- Silver = bronze in every table: the generated data (defect rate 0) has no duplicates.
+- First MERGE into `silver.orders` (Delta history version 1): 2,400 source rows, 2,400 inserted, 0 updated.
+- Idempotency proof: re-ran the job with no new data, and `silver.orders` stayed at 2,400 (the MERGE updated the existing rows instead of adding new ones).
+- Job runtime with bronze + silver real: about 2–3 minutes on serverless.
 
 ## P3.4 Data quality
 
