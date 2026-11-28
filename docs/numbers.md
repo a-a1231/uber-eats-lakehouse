@@ -78,9 +78,25 @@ Clean, typed, deduplicated, written with Delta MERGE (update if the key exists, 
 - Idempotency proof: re-ran the job with no new data, and `silver.orders` stayed at 2,400 (the MERGE updated the existing rows instead of adding new ones).
 - Job runtime with bronze + silver real: about 2–3 minutes on serverless.
 
-## P3.4 Data quality
+## P3.4 Data quality (silver, days 1–2)
 
-_To fill._
+DQ notebook run (`dq_scope = silver`): 9 rules, 8 critical + 1 warning.
+
+| Rule | Severity | Failed rows | Status |
+|---|---|---|---|
+| orders_required_keys | critical | 0 | passed |
+| orders_unique_event_id | critical | 0 | passed |
+| orders_valid_time_sequence | critical | 0 | passed |
+| payments_required_keys | critical | 0 | passed |
+| payments_non_negative_amount | critical | 0 | passed |
+| payments_valid_currency | critical | 0 | passed |
+| order_items_positive_quantity | critical | 0 | passed |
+| orders_known_merchant | critical | 0 | passed |
+| orders_late_delivery_warning | warning | 993 | failed (warning only) |
+
+- Run summary: 9 rules, 1 failed, 0 critical failed, status **passed**, so the job continued to gold.
+- Quarantine (`dq.dq_failed_records`): 993 rows, all late-delivery warnings (993 of 2,400 orders, 41%, delivered more than 10 minutes after the estimate).
+- Manual health check on `silver.payments`: 2,400 rows, 0 null keys, 0 duplicates, 0 negative amounts, 0 orphan payments. Freshness: 140 hours since the last load (expected, no new days loaded since 22 Nov).
 
 ## P3.5 SCD2 dimensions
 
