@@ -98,9 +98,32 @@ DQ notebook run (`dq_scope = silver`): 9 rules, 8 critical + 1 warning.
 - Quarantine (`dq.dq_failed_records`): 993 rows, all late-delivery warnings (993 of 2,400 orders, 41%, delivered more than 10 minutes after the estimate).
 - Manual health check on `silver.payments`: 2,400 rows, 0 null keys, 0 duplicates, 0 negative amounts, 0 orphan payments. Freshness: 140 hours since the last load (expected, no new days loaded since 22 Nov).
 
-## P3.5 SCD2 dimensions
+## P3.5 SCD2 dimensions (45 days, 2026-08-01 to 2026-09-14)
 
-_To fill._
+Source: `silver.customer_changes` = 38,250 snapshot rows (850 customers per day x 45 days), 9,813 distinct customers.
+
+**First version (all snapshot dates in one MERGE):**
+
+| Check | Result |
+|---|---|
+| dim_customer rows | 38,250 |
+| current rows | 38,250 (every row current) |
+| customers with more than 1 current row | 9,070 |
+| c_0009511 | 7 rows, all current |
+
+**Fixed version (one snapshot date at a time, watermark in `audit.pipeline_watermarks`):**
+
+| Dimension | Rows (versions) | Current rows |
+|---|---|---|
+| dim_customer | 10,766 | 9,813 |
+| dim_merchant | 124 | 60 |
+| dim_courier | 2,711 | 2,500 |
+| dim_menu_item | 282 | 180 |
+
+- Customers with more than 1 current row: 0
+- c_0009511: 3 versions (blue Aug 1 to Sep 9, gold Sep 10 to Sep 12, blue from Sep 13, current)
+- Real customer changes captured: 10,766 - 9,813 = 953
+- Watermark for all 4 dimensions: 2026-09-14
 
 ## P3.6 Gold facts and aggregates
 

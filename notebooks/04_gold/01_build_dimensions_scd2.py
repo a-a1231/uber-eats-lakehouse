@@ -26,6 +26,53 @@ from uber_eats_lakehouse.scd2 import scd2_merge_sql, scd2_staged_view_sql
 
 # COMMAND ----------
 
+def apply_scd2(source_table, target_table, natural_key, attribute_columns, surrogate_key_column):
+    """Apply SCD2 one snapshot date at a time, only for dates newer than the watermark."""
+    watermark = spark.sql(f"""
+SELECT coalesce(max(last_processed_ts), timestamp'1900-01-01') AS wm
+FROM {catalog}.audit.pipeline_watermarks
+WHERE pipeline_name = 'scd2' AND target_table = '{target_table}'
+""").collect()[0]["wm"]
+
+    new_dates = [row["ts"] for row in spark.sql(f"""
+SELECT DISTINCT effective_from_ts AS ts
+FROM {source_table}
+WHERE effective_from_ts > timestamp'{watermark}'
+ORDER BY ts
+""").collect()]
+
+    for ts in new_dates:
+        spark.sql(f"""
+CREATE OR REPLACE TEMP VIEW scd2_batch AS
+SELECT * FROM {source_table} WHERE effective_from_ts = timestamp'{ts}'
+""")
+        spark.sql(scd2_staged_view_sql(
+            source_table="scd2_batch",
+            natural_key=natural_key,
+            attribute_columns=attribute_columns,
+            effective_ts_column="effective_from_ts",
+            staged_view_name="staged_scd2_batch",
+        ))
+        spark.sql(scd2_merge_sql(
+            target_table=target_table,
+            staged_view_name="staged_scd2_batch",
+            natural_key=natural_key,
+            attribute_columns=attribute_columns,
+            surrogate_key_column=surrogate_key_column,
+        ))
+        spark.sql(f"""
+MERGE INTO {catalog}.audit.pipeline_watermarks w
+USING (SELECT 'scd2' AS pipeline_name, '{target_table}' AS target_table,
+              timestamp'{ts}' AS last_processed_ts) s
+ON w.pipeline_name = s.pipeline_name AND w.target_table = s.target_table
+WHEN MATCHED THEN UPDATE SET last_processed_ts = s.last_processed_ts, updated_at = current_timestamp()
+WHEN NOT MATCHED THEN INSERT (pipeline_name, target_table, last_processed_ts, updated_at)
+VALUES (s.pipeline_name, s.target_table, s.last_processed_ts, current_timestamp())
+""")
+    print(f"{target_table}: applied {len(new_dates)} snapshot date(s)")
+
+# COMMAND ----------
+
 spark.sql(
     f"""
 CREATE TABLE IF NOT EXISTS {catalog}.gold.dim_customer (
@@ -51,39 +98,12 @@ USING DELTA
 
 # Customer attributes are tracked historically because loyalty tier and opt-in status
 # can change after an order was placed.
-spark.sql(
-    scd2_staged_view_sql(
-        source_table=f"{catalog}.silver.customer_changes",
-        natural_key="customer_id",
-        attribute_columns=[
-            "first_name",
-            "last_name",
-            "email_hash",
-            "phone_hash",
-            "home_city_id",
-            "loyalty_tier",
-            "marketing_opt_in",
-        ],
-        effective_ts_column="effective_from_ts",
-        staged_view_name="staged_dim_customer",
-    )
-)
-spark.sql(
-    scd2_merge_sql(
-        target_table=f"{catalog}.gold.dim_customer",
-        staged_view_name="staged_dim_customer",
-        natural_key="customer_id",
-        attribute_columns=[
-            "first_name",
-            "last_name",
-            "email_hash",
-            "phone_hash",
-            "home_city_id",
-            "loyalty_tier",
-            "marketing_opt_in",
-        ],
-        surrogate_key_column="customer_sk",
-    )
+apply_scd2(
+    source_table=f"{catalog}.silver.customer_changes",
+    target_table=f"{catalog}.gold.dim_customer",
+    natural_key="customer_id",
+    attribute_columns=["first_name", "last_name", "email_hash", "phone_hash", "home_city_id", "loyalty_tier", "marketing_opt_in"],
+    surrogate_key_column="customer_sk",
 )
 
 # COMMAND ----------
@@ -113,39 +133,12 @@ USING DELTA
 
 # Merchant commission, tier, and prep speed affect marketplace economics, so facts
 # should join to the version that was active at order time.
-spark.sql(
-    scd2_staged_view_sql(
-        source_table=f"{catalog}.silver.merchant_changes",
-        natural_key="merchant_id",
-        attribute_columns=[
-            "merchant_name",
-            "city_id",
-            "cuisine_type",
-            "commission_rate",
-            "is_active",
-            "merchant_tier",
-            "avg_prep_minutes",
-        ],
-        effective_ts_column="effective_from_ts",
-        staged_view_name="staged_dim_merchant",
-    )
-)
-spark.sql(
-    scd2_merge_sql(
-        target_table=f"{catalog}.gold.dim_merchant",
-        staged_view_name="staged_dim_merchant",
-        natural_key="merchant_id",
-        attribute_columns=[
-            "merchant_name",
-            "city_id",
-            "cuisine_type",
-            "commission_rate",
-            "is_active",
-            "merchant_tier",
-            "avg_prep_minutes",
-        ],
-        surrogate_key_column="merchant_sk",
-    )
+apply_scd2(
+    source_table=f"{catalog}.silver.merchant_changes",
+    target_table=f"{catalog}.gold.dim_merchant",
+    natural_key="merchant_id",
+    attribute_columns=["merchant_name", "city_id", "cuisine_type", "commission_rate", "is_active", "merchant_tier", "avg_prep_minutes"],
+    surrogate_key_column="merchant_sk",
 )
 
 # COMMAND ----------
@@ -173,23 +166,12 @@ USING DELTA
 
 # Courier delivery mode and active status can change. Preserving versions allows
 # delivery analytics to explain historical operations accurately.
-spark.sql(
-    scd2_staged_view_sql(
-        source_table=f"{catalog}.silver.courier_changes",
-        natural_key="courier_id",
-        attribute_columns=["home_city_id", "vehicle_type", "signup_channel", "is_active", "delivery_mode"],
-        effective_ts_column="effective_from_ts",
-        staged_view_name="staged_dim_courier",
-    )
-)
-spark.sql(
-    scd2_merge_sql(
-        target_table=f"{catalog}.gold.dim_courier",
-        staged_view_name="staged_dim_courier",
-        natural_key="courier_id",
-        attribute_columns=["home_city_id", "vehicle_type", "signup_channel", "is_active", "delivery_mode"],
-        surrogate_key_column="courier_sk",
-    )
+apply_scd2(
+    source_table=f"{catalog}.silver.courier_changes",
+    target_table=f"{catalog}.gold.dim_courier",
+    natural_key="courier_id",
+    attribute_columns=["home_city_id", "vehicle_type", "signup_channel", "is_active", "delivery_mode"],
+    surrogate_key_column="courier_sk",
 )
 
 # COMMAND ----------
@@ -218,23 +200,12 @@ USING DELTA
 
 # Menu item pricing and availability are modeled as changing attributes so item facts
 # can retain the correct historical product context.
-spark.sql(
-    scd2_staged_view_sql(
-        source_table=f"{catalog}.silver.menu_item_changes",
-        natural_key="menu_item_id",
-        attribute_columns=["merchant_id", "item_name", "category", "base_price", "is_available", "tax_category"],
-        effective_ts_column="effective_from_ts",
-        staged_view_name="staged_dim_menu_item",
-    )
-)
-spark.sql(
-    scd2_merge_sql(
-        target_table=f"{catalog}.gold.dim_menu_item",
-        staged_view_name="staged_dim_menu_item",
-        natural_key="menu_item_id",
-        attribute_columns=["merchant_id", "item_name", "category", "base_price", "is_available", "tax_category"],
-        surrogate_key_column="menu_item_sk",
-    )
+apply_scd2(
+    source_table=f"{catalog}.silver.menu_item_changes",
+    target_table=f"{catalog}.gold.dim_menu_item",
+    natural_key="menu_item_id",
+    attribute_columns=["merchant_id", "item_name", "category", "base_price", "is_available", "tax_category"],
+    surrogate_key_column="menu_item_sk",
 )
 
 # COMMAND ----------
