@@ -127,7 +127,15 @@ Source: `silver.customer_changes` = 38,250 snapshot rows (850 customers per day 
 
 ## P3.6 Gold facts and aggregates
 
-_To fill._
+| Check | Result |
+|---|---|
+| fact_order rows | 54,000 (= silver orders) |
+| orders with no customer version (customer_sk NULL) | 12,584 (23%), placed before the customer's first snapshot |
+| orders with no merchant version | 0 |
+| orders with no courier version | 5,893 (11%) |
+| delivered within SLA | 25,339 (47%) |
+
+Job run: all 6 tasks succeeded in about 4 minutes (SCD2 had 0 new dates).
 
 ## P3.7 Views
 
