@@ -12,4 +12,4 @@ htmlcov/
 .coverage
 
 generated_*/
-.DS_Store
+.DS_StoreClaude outputs/
