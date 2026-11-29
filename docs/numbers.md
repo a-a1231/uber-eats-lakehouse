@@ -139,7 +139,11 @@ Job run: all 6 tasks succeeded in about 4 minutes (SCD2 had 0 new dates).
 
 ## P3.7 Views
 
-_To fill._
+- 5 views published: 3 in gold (executive summary, delivery SLA, merchant profitability), 2 in dq (failed records, rule trends)
+- vw_marketplace_executive_summary: 225 rows (45 days x 5 cities), sum(orders) = 54,000
+- Genie space on the 3 gold views
+- Q1 "Total orders and gross bookings by city": matched fact_order exactly (nyc 10,877, aus 10,830, sea 10,802, sfo 10,760, chi 10,731; chi highest bookings $855.6K)
+- Q3 "Which city has the lowest on-time delivery rate overall?": Genie = chi 42.7%, my check on fact_order = 0.4268 (matched). Best: aus 51.0%.
 
 ## P3.8 Optimization (runtime before and after)
 
