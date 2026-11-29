@@ -151,6 +151,24 @@ for column in ["email_hash", "phone_hash"]:
         f"ALTER TABLE {catalog}.gold.dim_customer ALTER COLUMN {column} SET MASK {catalog}.gold.mask_pii"
     )
 
+
+# Materialized view: the heaviest report (daily revenue by city) is computed once
+# and stored, then refreshed every day, so dashboards read a ready-made result.
+spark.sql(
+    f"""
+CREATE OR REPLACE MATERIALIZED VIEW {catalog}.gold.mv_daily_revenue_by_city
+SCHEDULE EVERY 1 DAY
+AS
+SELECT
+  order_date,
+  city_id,
+  count(*) AS orders,
+  sum(total_amount) AS revenue
+FROM {catalog}.gold.fact_order
+GROUP BY order_date, city_id
+"""
+)
+
 # COMMAND ----------
 
 # Display statements give immediate confirmation when this notebook is executed from

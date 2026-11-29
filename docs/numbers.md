@@ -187,6 +187,12 @@ Note: fact_order is rebuilt with CREATE OR REPLACE every pipeline run, so the cl
 - Free Edition: pii_reader is a workspace group, so the rule checks is_account_group_member OR is_member
 - Also: gold.vw_customer_safe view leaves out first_name, last_name, email_hash, phone_hash
 
+## P4.2 Materialized view
+
+- gold.mv_daily_revenue_by_city: orders and revenue per day per city, SCHEDULE EVERY 1 DAY, also rebuilt at the end of every pipeline run
+- Check: 225 rows (45 days x 5 cities), 54,000 orders (matches fact_order)
+- Query time, result cache off: plain view 0.903 s cold / 0.059 s warm vs materialized view 0.175 s cold / 0.044 s warm (about 5x faster cold; small at 54K rows, grows with volume)
+
 ## P6 Break and fix (rows quarantined)
 
 _To fill._
