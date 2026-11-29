@@ -1,7 +1,7 @@
 [project]
 name = "uber-eats-marketplace-lakehouse"
 version = "0.1.0"
-description = "Production-minded Uber Eats marketplace lakehouse reference implementation for Databricks Free Edition."
+description = "Uber Eats-style marketplace lakehouse on Databricks: incremental bronze/silver/gold, SCD2 dimensions, data-quality gate and CI/CD."
 requires-python = ">=3.10"
 dependencies = [
   "pyyaml>=6.0.1",
