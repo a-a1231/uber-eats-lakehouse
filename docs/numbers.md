@@ -125,6 +125,14 @@ Source: `silver.customer_changes` = 38,250 snapshot rows (850 customers per day 
 - Real customer changes captured: 10,766 - 9,813 = 953
 - Watermark for all 4 dimensions: 2026-09-14
 
+**Data-quality-check skill on gold.dim_customer: PASS**
+- 10,766 rows; 0 null / 0 duplicate customer_sk; 0 orphans vs silver.customer_changes
+- 9,813 current rows: exactly 1 per customer, all with valid_to = 9999-12-31; 953 closed versions
+- 0 rows with valid_from after valid_to; overlapping versions: <result>
+- updated_at = last SCD2 run (2026-11-28 22:24), not the change date; use max(valid_from) for that
+
+0 (PASS); all 953 version changes close exactly 1 microsecond before the next starts (facts join with BETWEEN)
+
 ## P3.6 Gold facts and aggregates
 
 | Check | Result |
@@ -137,6 +145,17 @@ Source: `silver.customer_changes` = 38,250 snapshot rows (850 customers per day 
 
 Job run: all 6 tasks succeeded in about 4 minutes (SCD2 had 0 new dates).
 
+**Data-quality-check skill on gold.fact_order: PASS**
+- 54,000 rows; 0 null / 0 duplicate order_id; 0 negative amounts (6 columns); 0 orphans vs silver.orders
+- Latest placed_at 2026-09-14 20:59:55 (freshness informational: generated data, loaded by hand)
+- Amounts add up (total = subtotal - discount + fees + tax): PASS, 0 rows with a NULL amount, 0 totals off by more than 0.01, largest difference 0.00
+
+**Data-quality-check skill on gold.fact_payment: PASS**
+- 54,000 rows; 0 null / 0 duplicate payment_id; 0 orphans vs silver.payments and vs fact_order
+- 0 negative amounts (6 columns); every total = subtotal - discount + fees + tax (largest difference 0.00)
+- Exactly 1 payment per order (0 orders with none, 0 with more than one); all 6 amounts match the order (0 mismatches)
+- Latest authorized_at 2026-09-14 21:00:45 (informational)
+
 ## P3.7 Views
 
 - 5 views published: 3 in gold (executive summary, delivery SLA, merchant profitability), 2 in dq (failed records, rule trends)
@@ -147,7 +166,17 @@ Job run: all 6 tasks succeeded in about 4 minutes (SCD2 had 0 new dates).
 
 ## P3.8 Optimization (runtime before and after)
 
-_To fill._
+Maintenance job `uber_eats_marketplace_gold_maintenance`: CLUSTER BY + OPTIMIZE on 4 gold tables.
+
+| fact_order | Before | After |
+|---|---|---|
+| numFiles | 1 | 1 |
+| sizeInBytes | 2,564,696 | 2,564,696 |
+| clusteringColumns | [] | order_date, city_id, merchant_id |
+| Query (chi, 2026-09-01) | 2.872 s | 0.286 s (mostly warm cache; table was already 1 file) |
+| Result | 252 orders, $20,786.83 | same |
+
+Note: fact_order is rebuilt with CREATE OR REPLACE every pipeline run, so the clustering rule should live in the CREATE statement (checked in P6.1).
 
 ## P6 Break and fix (rows quarantined)
 
