@@ -178,6 +178,15 @@ Maintenance job `uber_eats_marketplace_gold_maintenance`: CLUSTER BY + OPTIMIZE 
 
 Note: fact_order is rebuilt with CREATE OR REPLACE every pipeline run, so the clustering rule should live in the CREATE statement (checked in P6.1).
 
+## P4.1 Column masking (gold.dim_customer)
+
+- Rule: SQL function gold.mask_pii shows real values only to the pii_reader group, else ***MASKED***
+- Applied with ALTER TABLE ... ALTER COLUMN email_hash / phone_hash SET MASK (in the views notebook, uses {catalog} for dev and prod)
+- Test outside pii_reader: email_hash and phone_hash = ***MASKED*** on the table itself (first_name unchanged)
+- Test inside pii_reader: real sha256_ values shown
+- Free Edition: pii_reader is a workspace group, so the rule checks is_account_group_member OR is_member
+- Also: gold.vw_customer_safe view leaves out first_name, last_name, email_hash, phone_hash
+
 ## P6 Break and fix (rows quarantined)
 
 _To fill._

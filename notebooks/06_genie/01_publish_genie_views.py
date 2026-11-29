@@ -132,6 +132,25 @@ FROM gold.dim_customer
 """
 )
 
+
+# Column masking: email_hash and phone_hash in dim_customer show real values
+# only to the pii_reader group; everyone else sees ***MASKED***.
+spark.sql(
+    f"""
+CREATE OR REPLACE FUNCTION {catalog}.gold.mask_pii(value STRING)
+RETURNS STRING
+RETURN CASE
+  WHEN is_account_group_member('pii_reader') OR is_member('pii_reader') THEN value
+  ELSE '***MASKED***'
+END
+"""
+)
+
+for column in ["email_hash", "phone_hash"]:
+    spark.sql(
+        f"ALTER TABLE {catalog}.gold.dim_customer ALTER COLUMN {column} SET MASK {catalog}.gold.mask_pii"
+    )
+
 # COMMAND ----------
 
 # Display statements give immediate confirmation when this notebook is executed from
