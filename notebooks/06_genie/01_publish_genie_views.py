@@ -114,6 +114,24 @@ GROUP BY rule_id, source_table, severity, date(checked_at)
 """
 )
 
+# PII-hiding view: analysts and Genie get customer attributes without names,
+# email or phone. They are granted this view, not the dim_customer table.
+spark.sql(
+    f"""
+CREATE OR REPLACE VIEW gold.vw_customer_safe AS
+SELECT
+  customer_sk,
+  customer_id,
+  home_city_id,
+  loyalty_tier,
+  marketing_opt_in,
+  valid_from,
+  valid_to,
+  is_current
+FROM gold.dim_customer
+"""
+)
+
 # COMMAND ----------
 
 # Display statements give immediate confirmation when this notebook is executed from
