@@ -203,4 +203,14 @@ Note: fact_order is rebuilt with CREATE OR REPLACE every pipeline run, so the cl
 
 ## P6 Break and fix (rows quarantined)
 
-_To fill._
+All tests in dev only.
+
+| Case | What failed | How found | Fix |
+|---|---|---|---|
+| 1. Bad data (null key, delivered before placed, unknown merchant) | DQ gate stopped the job on 3 critical rules; gold untouched | Error names the rules; dq_failed_records shows the rows | Deleted the 3 rows from bronze and silver, reran green |
+| 2. Same load twice (Sep 14 orders resent) | Nothing: bronze 54,000 -> 55,200, silver and gold stayed 54,000 | Row counts per layer before/after | None needed: silver MERGE is idempotent |
+| 3. Changed source column (new tip_amount) | Bronze ingest: UNKNOWN_FIELD_EXCEPTION, then DELTA_METADATA_MISMATCH | Error names the new field and type | ALTER TABLE bronze.orders_raw ADD COLUMNS (tip_amount DOUBLE), reran green |
+| 4. Removed permission (expired deploy token) | Written up, not run | CI fails at bundle validate with an auth error | New token, gh secret set, revoke old, rerun |
+
+- Rows quarantined in case 1: 3 (1 per critical rule)
+- Extra finding: pipeline reruns wiped liquid clustering on 4 gold tables (CREATE OR REPLACE makes a new table). Fixed by declaring CLUSTER BY in the CREATE statements.
