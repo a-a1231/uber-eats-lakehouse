@@ -39,8 +39,8 @@ build_fact_order(
 spark.sql(
     f"""
 CREATE OR REPLACE TABLE {catalog}.gold.fact_order
-CLUSTER BY (order_date, city_id, merchant_id)
 USING DELTA
+CLUSTER BY (order_date, city_id, merchant_id)
 AS SELECT * FROM v_fact_order
 """
 )
@@ -100,8 +100,8 @@ WHERE oi.order_id IS NOT NULL
 spark.sql(
     f"""
 CREATE OR REPLACE TABLE {catalog}.gold.fact_delivery
-CLUSTER BY (delivery_date, city_id, courier_id)
 USING DELTA
+CLUSTER BY (delivery_date, city_id, courier_id)
 AS
 SELECT
   order_id,
@@ -130,8 +130,8 @@ FROM {catalog}.gold.fact_order
 spark.sql(
     f"""
 CREATE OR REPLACE TABLE {catalog}.gold.fact_payment
-CLUSTER BY (payment_date, merchant_sk)
 USING DELTA
+CLUSTER BY (payment_date, merchant_sk)
 AS
 SELECT
   p.payment_id,
@@ -239,8 +239,8 @@ GROUP BY courier_id, date_trunc('HOUR', event_ts)
 spark.sql(
     f"""
 CREATE OR REPLACE TABLE {catalog}.gold.agg_merchant_daily_performance
-CLUSTER BY (order_date, merchant_id)
 USING DELTA
+CLUSTER BY (order_date, merchant_id)
 AS
 SELECT
   fo.order_date,
