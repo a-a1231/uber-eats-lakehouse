@@ -193,6 +193,14 @@ Note: fact_order is rebuilt with CREATE OR REPLACE every pipeline run, so the cl
 - Check: 225 rows (45 days x 5 cities), 54,000 orders (matches fact_order)
 - Query time, result cache off: plain view 0.903 s cold / 0.059 s warm vs materialized view 0.175 s cold / 0.044 s warm (about 5x faster cold; small at 54K rows, grows with volume)
 
+## P5 Tests and CI/CD
+
+- Unit tests: 7 passing locally (pytest, about 9 s) and in GitHub Actions
+- CI/CD (GitHub Actions): push to dev = lint, compile, 7 tests, bundle validate, then deploy to dev (about 2 min)
+- Pull request #1 dev -> main (24 commits, 35 files), merged; push to main = same checks, then deploy to prod
+- Prod: bootstrap job created ue_marketplace_lakehouse_prod; 45 days uploaded; prod pipeline run 27 min 26 s, all 6 tasks green
+- Prod matches dev: fact_order 54,000; dim_customer 10,766 rows, 9,813 current, 0 customers with more than 1 current; materialized view 225 rows
+
 ## P6 Break and fix (rows quarantined)
 
 _To fill._
