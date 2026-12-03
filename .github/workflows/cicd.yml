@@ -6,6 +6,9 @@ on:
       - dev
       - main
       - prod
+  pull_request:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       target:
@@ -27,15 +30,15 @@ jobs:
       target: ${{ steps.target.outputs.target }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
       - name: Set up Java for PySpark tests
-        uses: actions/setup-java@v5
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "17"
@@ -60,7 +63,7 @@ jobs:
         run: pytest -q
 
       - name: Install Databricks CLI
-        uses: databricks/setup-cli@main
+        uses: databricks/setup-cli@v1.29.0
 
       - name: Resolve bundle target
         id: target
@@ -80,16 +83,17 @@ jobs:
 
   deploy:
     needs: validate
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     env:
       DATABRICKS_HOST: ${{ secrets.DATABRICKS_HOST }}
       DATABRICKS_TOKEN: ${{ secrets.DATABRICKS_TOKEN }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Databricks CLI
-        uses: databricks/setup-cli@main
+        uses: databricks/setup-cli@v1.29.0
 
       - name: Deploy Databricks bundle
         run: databricks bundle deploy --target "${{ needs.validate.outputs.target }}"

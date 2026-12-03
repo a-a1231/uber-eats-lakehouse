@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Stop hook: run pytest -q; exit 2 (keep working) if tests fail.
+# stop_hook_active is true when Claude is already continuing because of a Stop hook,
+# so we let it stop then, which prevents an infinite loop.
+set -uo pipefail
+
+input="$(cat)"
+active="$(printf '%s' "$input" | jq -r '.stop_hook_active // false' 2>/dev/null)"
+
+if [ "$active" = "true" ]; then
+  exit 0
+fi
+
+cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
+
+if [ -x .venv/bin/python ]; then
+  out="$(.venv/bin/python -m pytest -q 2>&1)"
+else
+  out="$(pytest -q 2>&1)"
+fi
+status=$?
+
+if [ $status -ne 0 ]; then
+  echo "pytest -q failed; fix the tests before finishing:" >&2
+  printf '%s\n' "$out" | tail -n 40 >&2
+  exit 2
+fi
+
+exit 0

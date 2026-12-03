@@ -22,7 +22,7 @@ for candidate in [str(project_root), str(project_root / "src"), str(Path.cwd()),
     if candidate not in sys.path:
         sys.path.append(candidate)
 
-from uber_eats_lakehouse.gold_transforms import build_fact_order
+from uber_eats_lakehouse.gold_transforms import build_agg_city_cuisine_daily_revenue, build_fact_order
 
 # COMMAND ----------
 
@@ -282,5 +282,43 @@ FROM {catalog}.gold.fact_order
 GROUP BY order_date, order_hour, city_id
 """
 )
+
+# COMMAND ----------
+
+# Daily revenue by city and cuisine counts delivered orders only. The shared src/ transform
+# holds that rule so the unit test and the deployed table cannot drift apart.
+build_agg_city_cuisine_daily_revenue(
+    spark.table(f"{catalog}.gold.fact_order"),
+    spark.table(f"{catalog}.gold.dim_merchant"),
+).createOrReplaceTempView("v_agg_city_cuisine_daily_revenue")
+
+spark.sql(
+    f"""
+CREATE OR REPLACE TABLE {catalog}.gold.agg_city_cuisine_daily_revenue
+USING DELTA
+CLUSTER BY (order_date, city_id)
+AS SELECT * FROM v_agg_city_cuisine_daily_revenue
+"""
+)
+
+# Fail the task if the declared grain has duplicates, before anything reads this table.
+duplicate_grain_count = spark.sql(
+    f"""
+SELECT count(*) AS duplicate_grain_count
+FROM (
+  SELECT order_date, city_id, cuisine_type
+  FROM {catalog}.gold.agg_city_cuisine_daily_revenue
+  GROUP BY order_date, city_id, cuisine_type
+  HAVING count(*) > 1
+)
+"""
+).collect()[0]["duplicate_grain_count"]
+
+if duplicate_grain_count > 0:
+    raise Exception(
+        f"agg_city_cuisine_daily_revenue grain violation: {duplicate_grain_count} duplicate keys"
+    )
+
+# COMMAND ----------
 
 display(spark.sql(f"SHOW TABLES IN {catalog}.gold LIKE 'fact*'"))
