@@ -97,3 +97,34 @@ def build_fact_order(
     # accidental duplicate rows created by joins or replayed source data.
     latest_window = Window.partitionBy("order_id").orderBy(F.col("placed_at").desc())
     return fact_df.withColumn("_rn", F.row_number().over(latest_window)).where("_rn = 1").drop("_rn")
+
+
+def build_agg_city_cuisine_daily_revenue(
+    fact_order_df: DataFrame,
+    dim_merchant_df: DataFrame,
+) -> DataFrame:
+    """Build daily revenue by city and cuisine.
+
+    The output grain is order_date + city_id + cuisine_type. Only delivered orders
+    count: cancelled and failed orders still carry a payment row with an amount, so
+    including them would report money that was never collected as revenue.
+    """
+
+    # merchant_sk is unique per SCD2 version, so this join cannot fan out. The left join
+    # keeps orders whose merchant version could not be resolved.
+    joined_df = (
+        fact_order_df.alias("fo")
+        .join(dim_merchant_df.alias("dm"), F.col("fo.merchant_sk") == F.col("dm.merchant_sk"), "left")
+        .where(F.col("fo.order_status") == "delivered")
+    )
+
+    return joined_df.groupBy(
+        F.col("fo.order_date").alias("order_date"),
+        F.col("fo.city_id").alias("city_id"),
+        F.coalesce(F.col("dm.cuisine_type"), F.lit("unknown")).alias("cuisine_type"),
+    ).agg(
+        F.count(F.lit(1)).alias("orders"),
+        F.sum("fo.total_amount").alias("revenue"),
+        F.avg("fo.total_amount").alias("avg_order_value"),
+        F.current_timestamp().alias("gold_updated_at"),
+    )
