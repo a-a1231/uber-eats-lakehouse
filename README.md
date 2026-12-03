@@ -1,7 +1,7 @@
 # Uber Eats Marketplace Lakehouse (Databricks)
 
 I built this to learn how a real data team takes messy daily files and turns them into numbers the business can trust. Every day, 12 raw feeds (orders, payments, deliveries, customers, restaurants...) land as files. The pipeline picks up only the new ones, cleans them, blocks bad data before it reaches reports, keeps the full history of customers and restaurants, and builds a star schema that ops and finance can query, or just ask in plain English through Genie. It deploys to dev and prod with GitHub Actions.
-A daily, incremental lakehouse that turns 12 raw Uber Eats-style feeds (orders, payments, deliveries, customers, restaurants...) into a clean, history-aware star schema for ops and finance, with a data-quality gate, PII masking and CI/CD to dev and prod.
+
 
 ## Architecture
 ```mermaid
