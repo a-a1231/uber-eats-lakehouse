@@ -40,6 +40,7 @@ spark.sql(
     f"""
 CREATE OR REPLACE TABLE {catalog}.gold.fact_order
 USING DELTA
+CLUSTER BY (order_date, city_id, merchant_id)
 AS SELECT * FROM v_fact_order
 """
 )
@@ -100,6 +101,7 @@ spark.sql(
     f"""
 CREATE OR REPLACE TABLE {catalog}.gold.fact_delivery
 USING DELTA
+CLUSTER BY (delivery_date, city_id, courier_id)
 AS
 SELECT
   order_id,
@@ -129,6 +131,7 @@ spark.sql(
     f"""
 CREATE OR REPLACE TABLE {catalog}.gold.fact_payment
 USING DELTA
+CLUSTER BY (payment_date, merchant_sk)
 AS
 SELECT
   p.payment_id,
@@ -237,6 +240,7 @@ spark.sql(
     f"""
 CREATE OR REPLACE TABLE {catalog}.gold.agg_merchant_daily_performance
 USING DELTA
+CLUSTER BY (order_date, merchant_id)
 AS
 SELECT
   fo.order_date,

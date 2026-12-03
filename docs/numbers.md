@@ -193,6 +193,37 @@ Note: fact_order is rebuilt with CREATE OR REPLACE every pipeline run, so the cl
 - Check: 225 rows (45 days x 5 cities), 54,000 orders (matches fact_order)
 - Query time, result cache off: plain view 0.903 s cold / 0.059 s warm vs materialized view 0.175 s cold / 0.044 s warm (about 5x faster cold; small at 54K rows, grows with volume)
 
+## P5 Tests and CI/CD
+
+- Unit tests: 7 passing locally (pytest, about 9 s) and in GitHub Actions
+- CI/CD (GitHub Actions): push to dev = lint, compile, 7 tests, bundle validate, then deploy to dev (about 2 min)
+- Pull request #1 dev -> main (24 commits, 35 files), merged; push to main = same checks, then deploy to prod
+- Prod: bootstrap job created ue_marketplace_lakehouse_prod; 45 days uploaded; prod pipeline run 27 min 26 s, all 6 tasks green
+- Prod matches dev: fact_order 54,000; dim_customer 10,766 rows, 9,813 current, 0 customers with more than 1 current; materialized view 225 rows
+
 ## P6 Break and fix (rows quarantined)
 
-_To fill._
+All tests in dev only.
+
+| Case | What failed | How found | Fix |
+|---|---|---|---|
+| 1. Bad data (null key, delivered before placed, unknown merchant) | DQ gate stopped the job on 3 critical rules; gold untouched | Error names the rules; dq_failed_records shows the rows | Deleted the 3 rows from bronze and silver, reran green |
+| 2. Same load twice (Sep 14 orders resent) | Nothing: bronze 54,000 -> 55,200, silver and gold stayed 54,000 | Row counts per layer before/after | None needed: silver MERGE is idempotent |
+| 3. Changed source column (new tip_amount) | Bronze ingest: UNKNOWN_FIELD_EXCEPTION, then DELTA_METADATA_MISMATCH | Error names the new field and type | ALTER TABLE bronze.orders_raw ADD COLUMNS (tip_amount DOUBLE), reran green |
+| 4. Removed permission (expired deploy token) | Written up, not run | CI fails at bundle validate with an auth error | New token, gh secret set, revoke old, rerun |
+
+- Rows quarantined in case 1: 3 (1 per critical rule)
+- Extra finding: pipeline reruns wiped liquid clustering on 4 gold tables (CREATE OR REPLACE makes a new table). Fixed by declaring CLUSTER BY in the CREATE statements.
+
+
+## P7.3 Job runtime and cost (system.lakeflow.job_run_timeline + system.billing.usage)
+
+| Run type | Minutes | DBUs | Approx. cost |
+|---|---|---|---|
+| Daily dev run (full pipeline, ~10 tasks) | 3 to 4.5 | ~0.8 | ~$0.30 |
+| Full 45-day load (dev / prod) | 26.2 / 27.4 | 3.1 / 3.3 | ~$1.25 |
+| Gold maintenance (CLUSTER BY + OPTIMIZE) | 1.2 | 0.25 | ~$0.10 |
+
+- 26 runs since 18 Nov: 22 succeeded and 4 failed (break tests where the DQ gate stopped the run on purpose, plus one SQL syntax error, since fixed).
+- **Before vs after OPTIMIZE:** daily runs took ~4.3 min before and 3.0 to 4.3 min after, so no real change. The data is small (fact_order is 2.5 MB in 1 file), so runtime is mostly compute start-up and task overhead. Clustering matters on large tables with many files.
+- A full load is about 7x slower than a daily run, mostly because SCD2 applies 45 snapshot dates one at a time. This is why the pipeline loads incrementally.
