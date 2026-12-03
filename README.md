@@ -63,3 +63,13 @@ pytest -q
 ## What I'd do next
 - Make silver and gold incremental with Change Data Feed instead of full rebuilds.
 - Decide how to handle orders placed before a customer's first snapshot (23% of orders).
+
+
+## How AI was used
+I used Claude as a tutor while building this: it explained concepts and gave me steps, and I typed, ran and debugged everything myself. For the last feature I used Claude Code as a coding agent, with guardrails in the repo:
+- **`CLAUDE.md`**: the rules for the agent (dev only, never commit to main, no secrets, tests and ruff must pass, no hard-coded catalog).
+- **`.claude/agents/reviewer.md`**: a read-only reviewer sub-agent that checks every change and reports HIGH / MEDIUM / LOW findings.
+- **`.claude/hooks/`**: scripts that block any prod-target command or commit to main, and run the tests before the agent can say it's done.
+- **`.claude/skills/data-quality-check`**: a read-only data-quality checklist.
+
+**Flow for `agg_city_cuisine_daily_revenue`:** plan mode → I approved the plan (including the decision to count only delivered orders) → the agent wrote the code and 3 unit tests → the reviewer found no blocking issues → I committed, deployed to dev, ran the pipeline and checked the table myself.
