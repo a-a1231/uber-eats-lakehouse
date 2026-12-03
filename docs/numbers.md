@@ -214,3 +214,16 @@ All tests in dev only.
 
 - Rows quarantined in case 1: 3 (1 per critical rule)
 - Extra finding: pipeline reruns wiped liquid clustering on 4 gold tables (CREATE OR REPLACE makes a new table). Fixed by declaring CLUSTER BY in the CREATE statements.
+
+
+## P7.3 Job runtime and cost (system.lakeflow.job_run_timeline + system.billing.usage)
+
+| Run type | Minutes | DBUs | Approx. cost |
+|---|---|---|---|
+| Daily dev run (full pipeline, ~10 tasks) | 3 to 4.5 | ~0.8 | ~$0.30 |
+| Full 45-day load (dev / prod) | 26.2 / 27.4 | 3.1 / 3.3 | ~$1.25 |
+| Gold maintenance (CLUSTER BY + OPTIMIZE) | 1.2 | 0.25 | ~$0.10 |
+
+- 26 runs since 18 Nov: 22 succeeded and 4 failed (break tests where the DQ gate stopped the run on purpose, plus one SQL syntax error, since fixed).
+- **Before vs after OPTIMIZE:** daily runs took ~4.3 min before and 3.0 to 4.3 min after, so no real change. The data is small (fact_order is 2.5 MB in 1 file), so runtime is mostly compute start-up and task overhead. Clustering matters on large tables with many files.
+- A full load is about 7x slower than a daily run, mostly because SCD2 applies 45 snapshot dates one at a time. This is why the pipeline loads incrementally.
