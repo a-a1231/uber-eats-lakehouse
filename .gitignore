@@ -14,3 +14,4 @@ htmlcov/
 generated_*/
 .DS_Store
 Claude outputs/
+.claude/settings.local.json
