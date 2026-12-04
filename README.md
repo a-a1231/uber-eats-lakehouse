@@ -19,15 +19,15 @@ flowchart LR
 - **SCD2 history:** 4 dimensions (customer, merchant, courier, menu item) with point-in-time joins from facts. I found and fixed a bulk-load bug by applying snapshots one date at a time.
 - **Data-quality gate:** critical rules stop the job before gold; failing rows are quarantined.
 - **Governance:** column masking on PII (`is_account_group_member`), a PII-free view for analysts, Unity Catalog.
-- **Performance:** liquid clustering declared in the CREATE statements, OPTIMIZE/VACUUM maintenance job, a materialized view for daily revenue by city.
+- **Performance:** liquid clustering declared in the CREATE statements, OPTIMIZE maintenance job (VACUUM run manually), a materialized view for daily revenue by city.
 - **CI/CD:** GitHub Actions runs ruff + unit tests + `bundle validate`, then deploys with Databricks Asset Bundles (`dev` branch → dev, `main` → prod).
 
 ## Numbers
 | | |
 |---|---|
-| Daily run | 3 to 4.5 min, ~0.8 DBU (~$0.30) |
+| Daily run | 3 to 5 min, ~0.8 DBU (~$0.30) |
 | Full 45-day load | ~27 min, ~3.3 DBU (~$1.25) |
-| Tests | 7 unit tests (pytest, local Spark) |
+| Tests | 10 unit tests (pytest, local Spark) |
 
 Details: [numbers](docs/numbers.md) · [design](docs/design.md) · [decisions](docs/decisions.md) · [runbook](docs/runbook.md) · [incidents](docs/incidents.md)
 
@@ -66,7 +66,7 @@ pytest -q
 
 
 ## How AI was used
-I used Claude as a tutor while building this: it explained concepts and gave me steps, and I typed, ran and debugged everything myself. For the last feature I used Claude Code as a coding agent, with guardrails in the repo:
+I used Claude as a tutor while building this: it explained concepts and gave me steps, and I ran, checked and debugged everything myself. For the last feature I used Claude Code as a coding agent, with guardrails in the repo:
 - **`CLAUDE.md`**: the rules for the agent (dev only, never commit to main, no secrets, tests and ruff must pass, no hard-coded catalog).
 - **`.claude/agents/reviewer.md`**: a read-only reviewer sub-agent that checks every change and reports HIGH / MEDIUM / LOW findings.
 - **`.claude/hooks/`**: scripts that block any prod-target command or commit to main, and run the tests before the agent can say it's done.
